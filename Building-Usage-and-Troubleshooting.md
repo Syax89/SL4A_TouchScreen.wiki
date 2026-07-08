@@ -11,10 +11,21 @@ fails.
 
 ## Loading
 
+Manually:
+
 ```bash
 sudo rmmod spi_hid spi_amd 2>/dev/null
 sudo insmod driver/spi-amd.ko
 sudo insmod driver/spi-hid.ko
+```
+
+Or, for auto-load at every boot (recommended for daily use — loads standard mode,
+`raw_mode=0`), install `driver/sl4a-touch.service` as a systemd unit:
+
+```bash
+sudo cp driver/sl4a-touch.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sl4a-touch.service
 ```
 
 After loading successfully, the touchscreen appears as:
@@ -24,6 +35,26 @@ After loading successfully, the touchscreen appears as:
 
 Check with `dmesg | grep -E "SEQ|spi-hid|hid-generic"` — a successful load ends with a line
 like `hid-generic ...: input,hidraw3: SPI HID v1.00 Device [spi 045E:0C19] on spi-MSHW0231:00`.
+
+### Rebuilding after driver changes or a kernel update
+
+Out-of-tree modules like these are built against one specific kernel version — after a
+kernel update, `sl4a-touch.service` will fail to load the (now stale) `.ko` files until
+they're rebuilt. `tools/rebuild_and_install.sh` automates this: it rebuilds both modules for
+the currently running kernel, re-syncs the systemd unit file if it changed, and reloads via
+the service.
+
+```bash
+./tools/rebuild_and_install.sh
+```
+
+Pass extra arguments to do a one-off manual load with module parameters instead (e.g. to try
+`raw_mode=1`) — this bypasses the systemd service for that single run only; the service
+itself always loads with no parameters:
+
+```bash
+./tools/rebuild_and_install.sh raw_mode=1 debug_coords=1
+```
 
 ## Module parameters (`spi-hid.ko`)
 
