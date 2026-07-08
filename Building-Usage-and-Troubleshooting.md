@@ -1,34 +1,31 @@
 # Building, Usage and Troubleshooting
 
-## Building
+## Installing (beta testers)
 
 ```bash
-make LLVM=1 -C /lib/modules/$(uname -r)/build M=$PWD/driver modules
+git clone https://github.com/Syax89/SL4A_TouchScreen.git
+cd SL4A_TouchScreen
+sudo ./tools/install.sh
 ```
 
-`LLVM=1` is required — this codebase relies on clang-only build flags; a plain `gcc` build
-fails.
+This is the recommended path if you just want to try the driver. It builds the modules via
+**DKMS** — so they get automatically rebuilt for every kernel you install afterward, instead
+of silently going stale on the next kernel update like a plain out-of-tree build would — and
+installs a systemd service that loads the driver in the stable configuration (`raw_mode=0`)
+on every boot. It checks for the `MSHW0231` ACPI device and for build dependencies
+(`dkms`, `make`, `clang`, kernel headers) first, and is safe to re-run.
 
-## Loading
-
-Manually:
+Remove everything it installed with:
 
 ```bash
-sudo rmmod spi_hid spi_amd 2>/dev/null
-sudo insmod driver/spi-amd.ko
-sudo insmod driver/spi-hid.ko
+sudo ./tools/uninstall.sh
 ```
 
-Or, for auto-load at every boot (recommended for daily use — loads standard mode,
-`raw_mode=0`), install `driver/sl4a-touch.service` as a systemd unit:
+This is beta software — see the [Home](Home) page's status table. It taints the kernel
+(unsigned out-of-tree module); if your system enforces Secure Boot strictly, you may need to
+enroll DKMS's MOK key (see your distro's DKMS Secure Boot docs).
 
-```bash
-sudo cp driver/sl4a-touch.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now sl4a-touch.service
-```
-
-After loading successfully, the touchscreen appears as:
+After installing, the touchscreen appears as:
 
 - `/dev/input/eventN` — `spi 045E:0C19` (`ABS_X`, `ABS_Y`, `BTN_TOUCH`) for touch
 - `/dev/input/eventN` — `spi 045E:0C19 Stylus` for the pen
@@ -36,13 +33,32 @@ After loading successfully, the touchscreen appears as:
 Check with `dmesg | grep -E "SEQ|spi-hid|hid-generic"` — a successful load ends with a line
 like `hid-generic ...: input,hidraw3: SPI HID v1.00 Device [spi 045E:0C19] on spi-MSHW0231:00`.
 
-### Rebuilding after driver changes or a kernel update
+## Building from source (developers)
 
-Out-of-tree modules like these are built against one specific kernel version — after a
-kernel update, `sl4a-touch.service` will fail to load the (now stale) `.ko` files until
-they're rebuilt. `tools/rebuild_and_install.sh` automates this: it rebuilds both modules for
-the currently running kernel, re-syncs the systemd unit file if it changed, and reloads via
-the service.
+If you're working on the driver code itself, building/reloading directly from the working
+tree (bypassing DKMS entirely) is much faster to iterate on:
+
+```bash
+make LLVM=1 -C /lib/modules/$(uname -r)/build M=$PWD/driver modules
+sudo rmmod spi_hid spi_amd 2>/dev/null
+sudo insmod driver/spi-amd.ko
+sudo insmod driver/spi-hid.ko
+```
+
+`LLVM=1` is required — this codebase relies on clang-only build flags; a plain `gcc` build
+fails.
+
+`driver/sl4a-touch.service` (a systemd unit that `insmod`s straight from the checkout,
+absolute path, no DKMS) plus `tools/rebuild_and_install.sh` (rebuild + reload in one step)
+automate this loop — install the service once:
+
+```bash
+sudo cp driver/sl4a-touch.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sl4a-touch.service
+```
+
+then after every code change:
 
 ```bash
 ./tools/rebuild_and_install.sh
@@ -55,6 +71,10 @@ itself always loads with no parameters:
 ```bash
 ./tools/rebuild_and_install.sh raw_mode=1 debug_coords=1
 ```
+
+⚠️ The beta installer (`tools/install.sh`) and this developer loop both install a
+systemd unit with the same name (`sl4a-touch.service`), but they are **different files** —
+installing one overwrites the other. Pick one workflow per machine.
 
 ## Module parameters (`spi-hid.ko`)
 

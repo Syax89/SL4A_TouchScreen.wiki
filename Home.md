@@ -11,12 +11,17 @@ here" journal.
 
 ## Status
 
+Current release: **0.1.0-beta1** (see the repo's `VERSION` file).
+
 | Feature | Status |
 |---|---|
 | Device init (reset → descriptor → report descriptor) | **Stable** |
 | Single-touch (Report ID 0x40) | **Stable, working** |
 | Pen/Stylus (Report ID 0x01) | **Stable, working** |
 | Multi-touch (`raw_mode=1`) | Experimental — blob detection works, but the mode-switch handshake is unreliable |
+
+Want to try it? See [Building, Usage and Troubleshooting](Building-Usage-and-Troubleshooting)
+for the one-command beta installer (`tools/install.sh`).
 
 The driver ships **two kernel modules**:
 
