@@ -133,3 +133,17 @@ device's behavior is still not fully understood (see
   what the built-in watchdog does about it.
 - **Touch stopped working after testing `raw_mode=1`** — reboot. See the warning at the top
   of [Multi-touch Experimental](Multi-touch-Experimental).
+- **`systemctl status sl4a-touch` shows `failed` right after a kernel package update, before
+  rebooting** — expected and harmless. Once a kernel update removes the *currently running*
+  kernel's headers (normal on a rolling-release distro), DKMS can no longer (re)build for that
+  exact kernel — but it already rebuilt for the *new* kernel(s) the update just installed
+  (`dkms status` should show them as `installed`), and the already-loaded modules keep working
+  fine for the rest of this session regardless of the service's status. Reboot into the new
+  kernel and the service starts cleanly.
+- **`dkms install ... exited 10` for a module name split at the wrong place** (e.g.
+  `sl4a-touch-1.0.0/beta1` instead of `sl4a-touch/1.0.0~beta1`) during a `pacman -Syu` kernel
+  update — this was a real packaging bug in early `v1.0.0-beta1` builds (a stray leftover
+  `/usr/src/sl4a-touch-1.0.0-beta1` directory from before a mid-beta hotfix, which
+  Arch/CachyOS's pacman dkms hook kept re-discovering independently of `dkms status`). Fixed
+  in the current installer. If you still see it: `sudo ./tools/uninstall.sh` then
+  `sudo ./tools/install.sh` again to fully clear any stale `/usr/src` leftovers.
