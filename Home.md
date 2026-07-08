@@ -11,7 +11,7 @@ here" journal.
 
 ## Status
 
-Current release: **0.1.0-beta1** (see the repo's `VERSION` file).
+Current release: **1.0.0-beta1** (see the repo's `VERSION` file).
 
 | Feature | Status |
 |---|---|
