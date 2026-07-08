@@ -12,8 +12,9 @@ This is the recommended path if you just want to try the driver. It builds the m
 **DKMS** — so they get automatically rebuilt for every kernel you install afterward, instead
 of silently going stale on the next kernel update like a plain out-of-tree build would — and
 installs a systemd service that loads the driver in the stable configuration (`raw_mode=0`)
-on every boot. It checks for the `MSHW0231` ACPI device and for build dependencies
-(`dkms`, `make`, `clang`, kernel headers) first, and is safe to re-run.
+on every boot. It checks for the `MSHW0231` ACPI device and for build dependencies first
+(`dkms`, `make`, kernel headers, plus `clang` *or* `gcc` — whichever your running kernel was
+itself built with), and is safe to re-run.
 
 Remove everything it installed with:
 
@@ -45,8 +46,14 @@ sudo insmod driver/spi-amd.ko
 sudo insmod driver/spi-hid.ko
 ```
 
-`LLVM=1` is required — this codebase relies on clang-only build flags; a plain `gcc` build
-fails.
+`LLVM=1` is needed *only* when your running kernel was itself built with clang (true for
+CachyOS's own kernels) — its Makefile.build emits clang-only compiler flags in that case, and
+a plain `gcc` build fails. On a kernel built with gcc (e.g. vanilla Arch's `linux` package),
+drop `LLVM=1` entirely — passing it forces clang against gcc-only flags and fails the other
+way. Check with `grep CONFIG_CC_IS_CLANG /lib/modules/$(uname -r)/build/.config`. The DKMS
+config (`driver/dkms.conf`, used by the beta installer above) detects this automatically per
+kernel — this manual command doesn't, since it always builds for whatever kernel is currently
+running.
 
 `driver/sl4a-touch.service` (a systemd unit that `insmod`s straight from the checkout,
 absolute path, no DKMS) plus `tools/rebuild_and_install.sh` (rebuild + reload in one step)
