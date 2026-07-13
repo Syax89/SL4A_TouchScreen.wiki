@@ -6,10 +6,12 @@ repository:
 
 ## In the main repo (`docs/`)
 
+- **[`DEBUGGING.md`](https://github.com/Syax89/SL4A_TouchScreen/blob/main/docs/DEBUGGING.md)**
+  — trace collection for boot freezes and initialization failures.
+- **[`TESTING.md`](https://github.com/Syax89/SL4A_TouchScreen/blob/main/docs/TESTING.md)**
+  — portable protocol tests and kernel-test scope.
 - **[`GROUND_TRUTH.md`](https://github.com/Syax89/SL4A_TouchScreen/blob/main/docs/GROUND_TRUTH.md)**
-  — the canonical investigation journal, organized into numbered sections (§1–§20+). This is
-  the primary source of truth for *why* things are the way they are, including dead ends that
-  were ruled out and shouldn't be re-tried.
+  — dated investigation journal. Later entries supersede earlier hypotheses.
 - **[`NEXT_STEPS.md`](https://github.com/Syax89/SL4A_TouchScreen/blob/main/docs/NEXT_STEPS.md)**
   — current roadmap; starts with a short "what's still open" summary.
 - **[`SPI_REGISTERS.md`](https://github.com/Syax89/SL4A_TouchScreen/blob/main/docs/SPI_REGISTERS.md)**
@@ -20,14 +22,11 @@ repository:
 - **[`CSV_SEQUENCE.md`](https://github.com/Syax89/SL4A_TouchScreen/blob/main/docs/CSV_SEQUENCE.md)**
   — an annotated real Windows boot SPI trace.
 - **[`AMDSPI_DECOMP.md`](https://github.com/Syax89/SL4A_TouchScreen/blob/main/docs/AMDSPI_DECOMP.md)**
-  — index into the decompiled `amdspi.sys` (Windows AMD SPI controller driver).
+  — historical index into `amdspi.sys` research.
 - **[`docs/decomp/`](https://github.com/Syax89/SL4A_TouchScreen/tree/main/docs/decomp)** —
   decompiled Windows (`hidspi.sys`, `HidSpiCx.sys`, `amdspi.sys`) and UEFI
   (`SurfaceTouchHidDxe`, `AmdSpiHc`, `MsTouchUnlockDxe`) drivers, used throughout the
   investigation to cross-check this driver's behavior against the reference implementations.
-- **[`docs/verification/`](https://github.com/Syax89/SL4A_TouchScreen/tree/main/docs/verification)**
-  — independent audit reports that corrected several early misunderstandings about the
-  protocol (worth reading if something in this wiki seems to contradict old assumptions).
 
 ## Tools used to produce that documentation
 
@@ -39,7 +38,6 @@ repository:
 
 ## Why this wiki exists separately from `docs/`
 
-`docs/GROUND_TRUTH.md` is deliberately chronological and exhaustive — a journal, not a
-reference manual. This wiki is the opposite: a from-scratch explanation of the driver as it
-stands today, for someone who wants to understand or modify the code without reading the
-entire investigation history first.
+`docs/GROUND_TRUTH.md` is deliberately chronological and exhaustive -- a journal,
+not a reference manual. This wiki is the concise guide to the supported driver
+workflow, architecture, and undocumented protocol research.

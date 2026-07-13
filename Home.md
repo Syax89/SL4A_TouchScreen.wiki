@@ -11,7 +11,8 @@ here" journal.
 
 ## Status
 
-Current release: **1.0.0-beta1** (see the repo's `VERSION` file).
+Current release: **1.0.0**. This remains beta software: standard HID mode is
+working, while raw multi-touch is experimental and unsupported for daily use.
 
 | Feature | Status |
 |---|---|
@@ -21,7 +22,7 @@ Current release: **1.0.0-beta1** (see the repo's `VERSION` file).
 | Multi-touch (`raw_mode=1`) | Experimental — blob detection works, but the mode-switch handshake is unreliable |
 
 Want to try it? See [Building, Usage and Troubleshooting](Building-Usage-and-Troubleshooting)
-for the one-command beta installer (`tools/install.sh`).
+for the DKMS installer (`tools/install.sh`). Reboot after installing or updating.
 
 The driver ships **two kernel modules**:
 
@@ -41,8 +42,8 @@ The driver ships **two kernel modules**:
   today (the stable, default path)
 - **[Multi-touch Experimental](Multi-touch-Experimental)** — `raw_mode=1`: raw heatmap
   streaming, blob detection, and the still-unsolved reliability problem
-- **[Building, Usage and Troubleshooting](Building-Usage-and-Troubleshooting)** — how to
-  build, load, and debug the driver, module parameters, and recovery tools
+- **[Building, Usage and Troubleshooting](Building-Usage-and-Troubleshooting)** — supported
+  install, update, debugging, and recovery guidance
 - **[Further Reading](Further-Reading)** — pointers into the main repo for deeper technical
   detail (the full investigation journal, register maps, decompiled Windows/UEFI drivers)
 
@@ -54,5 +55,5 @@ The driver ships **two kernel modules**:
 | SPI controller | `AMDI0060` (AMD FCH Cezanne) |
 | Controller MMIO base | `0xFEC10000` |
 | SPI mode | Mode 0 (CPOL=0, CPHA=0), up to 33.33 MHz |
-| Vendor/Product/Version ID | `0x045E` / `0x0C19` / `0x0004` |
+| Vendor/Product/Version ID | `0x045E` / `0x0C19` / `0x0100` |
 | Report descriptor length | 936 bytes |

@@ -69,12 +69,9 @@ resetting back to state 1 and restarting the descriptor exchange — this is the
 mechanism the [multi-touch handshake watchdog](Multi-touch-Experimental) piggybacks on when
 `SET_FEATURE` needs to be retried.
 
-Two auxiliary async mechanisms exist alongside the IRQ path:
-
-- **`descreq_work`** — a delayed work item that polls for `DEVICE_DESC` even if no IRQ
-  arrives, as a fallback.
-- **`create_device_work`** — a work item that calls `hid_add_device()` once a usable report
-  descriptor is available, decoupling HID-core registration from the IRQ context.
+`create_device_work` calls `hid_add_device()` once a usable report descriptor is
+available, decoupling HID-core registration from the IRQ context. Runtime input
+delivery remains IRQ-driven; it does not use a polling fallback.
 
 See [Report Descriptor](Report-Descriptor) and [Standard Touch Mode](Standard-Touch-Mode) for
 what happens once the device reaches steady state.

@@ -31,6 +31,31 @@ the byte three positions before it has version nibble `2` — `spi_hid_seq_hdr_t
 [content_length:u16 LE] [content_id:u8] [payload...]
 ```
 
+### Observed V0 device descriptor
+
+The `DEVICE_DESC` body contains the following 28-byte, I2C-HID-like layout on
+MSHW0231. These values come from the observed Windows trace and the Linux
+parser, rather than the public HID-over-SPI v1.0 specification.
+
+| Offset | Field | Observed value |
+|---|---|---|
+| 0 | Device descriptor length | `0x001C` (28) |
+| 2 | HID version | `0x0100` |
+| 4 | Report descriptor length | `0x03A8` (936) |
+| 6 | Report descriptor register | `0x0002` |
+| 8 | Input register | `0x0000` |
+| 10 | Maximum input length | `0x0020` (32) |
+| 12 | Output register | `0x0003` |
+| 14 | Maximum output length | `0x0002` |
+| 16 | Command register | `0x0004` |
+| 18 | Vendor ID | `0x045E` |
+| 20 | Product ID | `0x0C19` |
+| 22 | Version ID | `0x0100` |
+| 24 | Flags | `0x00000081` |
+
+The raw-mode frame size is not implied by `Maximum input length`; it is an
+observed feature-mode data path and remains part of the experimental research.
+
 ### Request writes (host → device)
 
 Writes use opcode `0x02` (write) at a target register (e.g. `0x0001` for `DESCREQ`,
@@ -45,6 +70,13 @@ something in `amd_spi_exec_segment()` (see below) consumes/misaligns the real fi
 This was found empirically and is required for every write through this function, including
 `SET_FEATURE` (confirmed live — removing it makes things measurably *worse*, not better).
 Why the underlying controller behaves this way is still not fully understood.
+
+## Evidence and limits
+
+The framing, read/write opcodes, descriptor registers, and enumeration sequence
+are cross-checked against Windows ETW captures and decompilation. The raw-mode
+feature selector, DFT calibration, and multi-touch mapping are not fully
+established and are documented separately in [Multi-touch Experimental](Multi-touch-Experimental).
 
 ## AMD FCH SPI controller (V2 path)
 
