@@ -13,10 +13,11 @@ sudo ./tools/install.sh
 sudo reboot
 ```
 
-The installer checks for `MSHW0231`, builds `spi-amd` and `spi-hid` with DKMS,
-and enables `sl4a-touch.service` for boot. It deliberately leaves active modules
-untouched: replacing the AMD SPI controller while running can freeze the system.
-Reboot is required after every install or update.
+The installer checks for `MSHW0231`, builds `spi-amd` and `spi-hid` with DKMS for
+every installed kernel with an available build tree, removes obsolete
+`sl4a-touch` DKMS versions, and enables `sl4a-touch.service` for boot. It
+deliberately leaves active modules untouched: replacing the AMD SPI controller
+while running can freeze the system. Reboot is required after every install or update.
 
 The installer chooses the compiler required by the running kernel. Secure Boot
 depends on the distribution's DKMS signing configuration. If the module is
