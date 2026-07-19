@@ -1,44 +1,65 @@
-# SL4A_TouchScreen
+# SL4A TouchScreen — Linux Kernel Driver
 
-Technical reference for the Linux HID-over-SPI driver for the Microsoft Surface
-Laptop 4 (AMD) touchscreen: ACPI device `MSHW0231` on the AMD FCH `AMDI0060`
-SPI controller.
+Linux kernel driver for the Surface Laptop 4 (AMD) touchscreen, providing
+standard HID single-touch, pen, and raw multi-touch via a V0 HID-over-SPI
+transport on the AMD FCH SPI controller.
 
-## Supported operation
+**Device**: MSHW0231 (045E:0C19), 72×48 mutual-capacitance grid  
+**Transport**: HID-over-SPI V0 protocol (AMD Cezanne FCH SPI controller V2)  
+**Kernel**: 7.1.3-2-cachyos (DKMS `sl4a-touch/1.1.0`)  
+**Alignment**: ~85% with Windows `TouchPenProcessor0C19.dll` pipeline
 
-| Function | Status |
-|---|---|
-| V0 descriptor enumeration | Supported |
-| Standard HID single-touch, Report ID `0x40` | Supported |
-| Pen/stylus, Report ID `0x01` | Supported |
-| Raw multi-touch, `raw_mode=1` | Experimental |
+## Architecture
 
-The supported configuration is standard HID mode: `options spi_hid raw_mode=N`.
-Reboot after every install or update; the AMD SPI controller module must not be
-replaced on a running system.
+```
+┌──────────────────────────────────────────────────────────────┐
+│  Userspace                                                     │
+│  libinput / X11 / Wayland ← evdev ← hid-multitouch            │
+├──────────────────────────────────────────────────────────────┤
+│  Kernel                                                        │
+│                                                                 │
+│  ┌─────────────┐   ┌──────────────┐   ┌───────────────────┐  │
+│  │ spi-hid-core │   │  spi-hid-core │   │    spi-amd         │  │
+│  │  HID LL      │ ← │  Heatmap + MT │ ← │  AMD FCH SPI V2   │  │
+│  │  transport   │   │  Pipeline     │   │  PIO controller    │  │
+│  └──────┬───────┘   └──────────────┘   └────────┬──────────┘  │
+│         │                                         │             │
+├─────────┼─────────────────────────────────────────┼─────────────┤
+│ Hardware│                                         │             │
+│         │            SPI bus (12 MHz)             │             │
+│  MSHW0231 Touch MCU ◄──────────────────────────────             │
+│  045E:0C19                                                      │
+└─────────────────────────────────────────────────────────────────┘
+```
 
-| Module | Responsibility |
-|---|---|
-| `spi-amd.ko` | AMD FCH V2 SPI controller, FIFO transactions, PIO segmentation |
-| `spi-hid.ko` | V0 enumeration, IRQ-driven sequencer, HID integration |
+## Feature Status
 
-## Reference pages
+| Feature | Status |
+|---------|--------|
+| HID report descriptor (936 bytes, 100% wire-read) | Complete |
+| Single-touch + pen (Report ID 0x40 and 0x01) | Stable |
+| Multi-touch CCL pipeline (peak gate + flood-fill + Hungarian) | Functional |
+| Touch ellipse (per-blob eigenvalues) | Working |
+| Stationary lock (eliminates pinch-to-zoom jitter) | Working |
+| Cold boot auto-retry handshake | Working |
+| 2-finger tracking | Excellent |
+| 3-finger tracking | Good |
+| 4-finger tracking | Partial |
 
-- [Architecture](Architecture): module boundary and sequencer states.
-- [Wire Protocol](Wire-Protocol): V0 framing and AMD FCH registers.
-- [Report Descriptor](Report-Descriptor): descriptor ownership and PIO invariant.
-- [Standard Touch Mode](Standard-Touch-Mode): supported input path.
-- [Multi-touch Experimental](Multi-touch-Experimental): raw-mode safety boundary.
-- [Building, Usage and Troubleshooting](Building-Usage-and-Troubleshooting): DKMS workflow.
-- [Further Reading](Further-Reading): repository technical references.
+## Navigation
 
-## Hardware reference
+- [Protocol: HID over SPI V0](Protocol) — Wire format, DESCREQ, SET_FEATURE activation
+- [Touch Pipeline](Pipeline) — Peak gate, CCL, centroid, Hungarian, EMA, emission
+- [Config Table](Config-Table) — Values extracted from `TouchPenProcessor0C19.dll`
+- [Hardware Reference](Hardware) — MSHW0231, AMD FCH SPI controller, GPIO
+- [Build & Install](Build-and-Install) — DKMS, module parameters, troubleshooting
+- [Reverse Engineering](Reverse-Engineering) — Methodology, decompilation, known gaps
 
-| Component | Value |
-|---|---|
-| Touchscreen ACPI HID | `MSHW0231` (fallback `PNP0C51`) |
-| SPI controller | `AMDI0060`, AMD FCH Cezanne |
-| Controller MMIO base | `0xFEC10000` |
-| SPI mode | Mode 0, up to 33.33 MHz |
-| Vendor/Product/Version ID | `0x045E` / `0x0C19` / `0x0100` |
-| Report descriptor length | 936 bytes |
+## Quick Install
+
+```bash
+git clone git@github.com:Syax89/SL4A_TouchScreen.git
+cd SL4A_TouchScreen
+sudo ./tools/install.sh
+# → Reboot, driver auto-loads via udev + /etc/modprobe.d/spi-hid.conf
+```
