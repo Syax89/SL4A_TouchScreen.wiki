@@ -1,50 +1,116 @@
-# Wire Protocol
+# Wire Protocol — Byte-Level Framing
 
-## HID-over-SPI V0 framing
+This page is the byte-level companion to [Protocol](Protocol): exact frame
+shapes, header decoding, and the AMD FCH PIO read invariant.
 
-MSHW0231 (SL4) and MSHW0162 (SL3 AMD) use HidSpiDeviceV0. The response
-header is found at offset 5 of the response prefix:
+## Frame anatomy
 
-```
-[TYPE:4 | VERSION:4] [u16 LE report_length] [0x5A sync]
-```
-
-The body is:
+### Request frame (host → device)
 
 ```
-[content_length:u16 LE] [content_id:u8] [payload...]
+[opcode:u8 = 0x02] [opcode:u8 = 0x02] [register:u32 LE] [content_id:u8] [len:u16 LE] [payload...]
 ```
 
-| Type | Name | Meaning |
+The opcode is **doubled** (`0x02 0x02`); the register is the descriptor-relative
+address (e.g. `0x0001` = DESCREQ register, `0x0003` = command register).
+`content_id` selects the operation (`0x00` DESCREQ, `0xC2` vendor init), `len`
+is the payload length.
+
+Example — canonical DESCREQ (11 bytes):
+
+```
+02 02 00 00 01 42 00 00 03 00 00
+    └──reg 0x0001──┘  └id=0x00┘ └len=3┘
+```
+
+### Response prefix (device → host)
+
+The driver locates the header by scanning for the **sync byte `0x5A`**
+(`spi_hid_protocol_find_header()`). The canonical response prefix is:
+
+```
+[TYPE:4 | VERSION:4] [report_length:u16 LE] [0x5A sync] [content_length:u16 LE] [content_id:u8] [payload...]
+```
+
+| Field | Size | Meaning |
+|---|---|---|
+| `TYPE` (high nibble, byte 0) | 4 bits | Response type (see table below) |
+| `VERSION` (low nibble, byte 0) | 4 bits | Protocol version (0 for V0) |
+| `report_length` | u16 LE | Length of the whole report |
+| `sync` | 1 byte | Always `0x5A` |
+| `content_length` | u16 LE | Unpadded semantic length of the body |
+| `content_id` | u8 | Content identifier (`0x0C` raw, `0x40` touch, `0x01` pen…) |
+| payload | — | Body bytes |
+
+In practice the header is found at **offset 5** of the read buffer; the driver
+accepts only that position in the poll fallback path.
+
+### Read approval (host → device)
+
+Before reading a response, the host sends a 9-byte `0x0B` frame with a `0xFF`
+trailer:
+
+```
+0B 0B ... FF
+```
+
+(`SPI_HID_PROTOCOL_READ_OPCODE = 0x0b`; the write opcode is `0x02`.)
+
+## Response types
+
+| Type | Name | See |
 |---:|---|---|
-| 1 | `DATA` | Runtime input report |
-| 3 | `RESET_RSP` | Device reset notification |
-| 5 | `GET_FEAT_RESP` | Feature response |
-| 7 | `DEVICE_DESC` | 28-byte V0 device descriptor |
-| 8 | `RPT_DESC` | HID report descriptor |
+| 1 | `DATA` — runtime input report | [Standard Touch Mode](Standard-Touch-Mode), [Multi-touch](Multi-touch-Experimental) |
+| 3 | `RESET_RSP` — power-on reset | [Protocol](Protocol) |
+| 5 | `GET_FEAT_RESP` — feature response | [Protocol](Protocol) |
+| 7 | `DEVICE_DESC` — V0 device descriptor (28 bytes) | [Protocol](Protocol) |
+| 8 | `RPT_DESC` — HID report descriptor (936 bytes) | [Report Descriptor](Report-Descriptor) |
 
-## Request and response flow
+## PIO read invariant (64-byte continuations)
 
-1. Host sends a TX-only request such as `DESCREQ`.
-2. Device asserts GPIO IRQ.
-3. Host sends a 9-byte `0x0B` read approval with `0xFF` trailer.
-4. Host validates and reads the V0 response.
+The AMD FCH SPI V2 controller has a **70-byte FIFO** (71 slots, 32-bit each).
+Large reads (the 936-byte report descriptor) are split into 64-byte PIO
+continuations:
 
-Standard enumeration is `RESET_RSP`, `DESCREQ`, `DEVICE_DESC`, second descriptor
-request, `RPT_DESC`, then HID registration. Standard mode does not send
-GET_FEATURE or SET_FEATURE.
+| Field | Value |
+|---|---:|
+| Address bytes transmitted | 3 |
+| `TX_COUNT` | 3 |
+| `RX_COUNT` | 65 |
+| First RX FIFO byte | `0x84` |
 
-## AMD FCH V2 controller
+Each continuation **re-sends the three address bytes**; no trailing dummy byte
+is transmitted. A dummy changes the controller framing to `TX_COUNT=4` /
+FIFO `0x85`, selecting an unwritten slot that returns stale `0xFF` data.
+
+## AMD FCH V2 controller registers
 
 | Offset | Register | Purpose |
 |---:|---|---|
-| `0x1D` | `ALT_CS` | Alternate chip select |
-| `0x22` | `SPI100_SPEED_CONFIG` | SPI speed tiers |
+| `0x1D` | `ALT_CS` | Alternate chip select (physical ALT_CS 1 for this board) |
+| `0x22` | `SPI100_SPEED_CONFIG` | SPI speed tiers (index 0 = 12.5 MHz default) |
 | `0x45` | `OPCODE_REG` | V2 transaction opcode |
 | `0x47` | `CMD_TRIGGER` | Bit 7 starts a transaction |
-| `0x48` | `TX_COUNT` | Transmitted byte count |
+| `0x48` | `TX_COUNT` | Transmitted byte count (≤ FIFO depth − 4) |
 | `0x4B` | `RX_COUNT` | Received byte count |
 | `0x80` | FIFO | 70-byte controller FIFO |
 
-For descriptor continuations use `TX_COUNT=3`, `RX_COUNT=65`, and RX FIFO offset
-`0x84`; see [Report Descriptor](Report-Descriptor).
+`TX_COUNT` must always leave at least 4 bytes of FIFO space for the
+controller's internal status word; larger reads are split into 64-byte chunks.
+The `TX_COUNT=3` quirk (instead of 0) correctly triggers the full-duplex read
+phase and matches Windows `amdspi.sys` at function `0x4bac` — without it the
+first 3 bytes of received data are corrupted.
+
+## Example: standard enumeration on the wire
+
+```
+Host  → [02 02 00 00 01 42 00 00 03 00 00]        DESCREQ (register 0x0001)
+Device→ [IRQ]
+Host  → [0B 0B ... FF]                            read approval
+Device→ [70 1C 00 5A ... 28-byte DEVICE_DESC]     type=7 ver=0, len 0x001C
+Host  → [02 02 ...]                               second descriptor request
+Device→ [80 A9 03 5A ... 936-byte RPT_DESC]       type=8 ver=0, len 0x03A9
+```
+
+`0x70` = type 7 (`DEVICE_DESC`) + version 0; `0x80` = type 8 (`RPT_DESC`) +
+version 0. Full sequence context and timing: [Protocol](Protocol).

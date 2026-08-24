@@ -1,24 +1,38 @@
 # HID Report Descriptor
 
-MSHW0231 returns a 936-byte HID report descriptor in the `RPT_DESC` (type `8`)
-response. It includes Pen (`0x01`), TouchScreen (`0x40`), and vendor/raw
-collections.
+The touch controller returns a **936-byte HID report descriptor** in the
+`RPT_DESC` (type 8) response. It declares three collections: the pen
+stylus, the touchscreen, and a vendor/raw collection used in raw mode.
 
-## Standard driver contract
+## Collections at a glance
 
-The driver reads the descriptor during enumeration, stores it in
-`shid->wire_report_descriptor`, and passes those exact bytes to
-`hid_parse_report()`. `hid_add_device()` then binds the normal HID stack.
+| Usage | Report ID | Purpose | Details |
+|---|---|---|---|
+| Digitizer — Pen | `0x01` | Stylus: InRange, TipSwitch, BarrelSwitch, Invert, Eraser, X, Y, TipPressure | [Standard Touch Mode](Standard-Touch-Mode) |
+| Digitizer — TouchScreen | `0x40` | Single-touch: TipSwitch, X (0–32767), Y (0–32767), 6 bytes total | [Standard Touch Mode](Standard-Touch-Mode) |
+| Vendor (raw) | `0x0C` | CapImg sensor frames (~4302 bytes) consumed by the raw pipeline | [Multi-touch (Experimental)](Multi-touch-Experimental) |
 
-There is no embedded descriptor, byte repair, VID/PID-specific substitution, or
-fabricated device descriptor in the standard path. A descriptor that cannot be
-read or parsed is an initialization failure; a guessed HID device is not
-registered.
+## How the driver uses it
+
+During enumeration the driver:
+
+1. reads the descriptor over 64-byte PIO continuations (invariant below),
+2. stores the exact bytes in `shid->wire_report_descriptor`,
+3. passes those bytes unchanged to `hid_parse_report()`,
+4. registers the HID device with `hid_add_device()`.
+
+There is **no embedded descriptor, byte repair, VID/PID substitution, or
+fabricated descriptor** in the standard path. A descriptor that cannot be
+read or parsed is an **initialization failure** — the driver refuses to
+register a guessed HID device.
+
+A hardcoded copy exists only for the cold-boot fallback path (when the
+device will not answer DESCREQ at all); it is never used when the wire
+descriptor is readable.
 
 ## PIO continuation invariant
 
-The AMD controller has a 70-byte FIFO. Descriptor reads use 64-byte PIO
-continuations:
+The AMD controller's 70-byte FIFO forces large reads into 64-byte chunks:
 
 | Field | Value |
 |---|---:|
@@ -27,6 +41,14 @@ continuations:
 | `RX_COUNT` | 65 |
 | First RX FIFO byte | `0x84` |
 
-The three read address bytes are resent for each continuation. No trailing dummy
-byte is transmitted. A dummy changes controller framing to `TX_COUNT=4` and FIFO
-`0x85`, selecting an unwritten slot that yields stale `0xff` data.
+The three address bytes are resent for every continuation; no trailing dummy
+byte is transmitted. A dummy byte switches the controller to `TX_COUNT=4` /
+FIFO `0x85` — an unwritten slot — and yields stale `0xFF` data. See
+[Wire Protocol](Wire-Protocol) for the full register context.
+
+## Relationship to the raw mode
+
+In raw mode the same descriptor is read and registered first, then the
+driver performs the vendor feature exchange and the device begins streaming
+`0x0C` frames, which bypass the HID stack and feed
+`mshw0231_raw_consume_v0()` directly (see [Touch Pipeline](Pipeline)).
