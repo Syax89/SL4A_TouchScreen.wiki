@@ -1,57 +1,72 @@
 # Standard Touch Mode (stable, default)
 
-This is the mode the driver uses by default (`raw_mode=0`) and the one that's actually stable
-and usable day to day.
+The default mode (`raw_mode=0`) and the one that is stable for daily use:
+**single-touch + pen**, with coordinates computed by the device's own
+firmware.
 
 ## The key insight: don't ask for raw mode
 
-The device supports two very different output modes:
+The device has two output modes:
 
-| Mode | How it's entered | What it sends | Coordinates |
+| Mode | How it is entered | What it sends | Coordinates |
 |---|---|---|---|
-| **Standard HID** (default) | Just... don't send `GET_FEATURE`/`SET_FEATURE` | Report ID `0x40` (TouchScreen), Report ID `0x01` (Pen) | Pre-computed by firmware |
-| **Raw heatmap** | `GET_FEATURE(id=4)` then `SET_FEATURE(id=4, val=1)` | Report ID `0x0C`-tagged frames (~4302 bytes of capacitive/DFT sensor data) | None — raw sensor data, needs blob detection |
+| **Standard HID** (default) | simply don't send GET_FEATURE/SET_FEATURE | Report ID `0x40` (touch), `0x01` (pen) | Pre-computed by firmware |
+| **Raw heatmap** | `GET_FEATURE` then `SET_FEATURE(id=5, val=1)` | Report ID `0x0C` frames (~4302 bytes of sensor data) | None — raw data, needs host blob detection |
 
-Windows always requests raw heatmap mode, because its own touch stack
-(`TouchPenProcessor0C19.dll`) needs the raw sensor data to do its own DFT-based multi-touch
-processing. But the device's *own firmware* is fully capable of producing ready-to-use single
--touch coordinates on its own, in the default mode — nobody has to ask for it, it's what the
-device does unless told otherwise.
+Windows always requests raw mode, because its own touch stack
+(`TouchPenProcessor0C19.dll`) needs the raw sensor data for its DFT-based
+multi-touch processing. But the device firmware itself is fully capable of
+producing ready-to-use single-touch coordinates in the default mode — no one
+has to ask for it.
 
-This driver, in its default configuration (`raw_mode=0`), simply **never sends
-GET_FEATURE/SET_FEATURE at all** — reaching state `4` (`DONE`) directly after the report
-descriptor exchange (see [Architecture](Architecture)) — and the device happily streams
-Report ID `0x40`/`0x01` with real coordinates at roughly 10ms intervals, no calibration or
-signal processing required on the Linux side.
+The driver in its default configuration therefore **never sends
+GET_FEATURE/SET_FEATURE at all**: it reaches sequencer state `4` (`DONE`)
+right after the report-descriptor exchange (see [Architecture](Architecture)),
+and the device streams Report ID `0x40`/`0x01` with real coordinates at
+roughly 10 ms intervals — no calibration, no signal processing on the Linux
+side.
 
 ## Report ID 0x40 — TouchScreen
 
-- **TipSwitch**: 1 bit (touch down/up)
-- **X**: 16-bit (0–32767 logical range)
-- **Y**: 16-bit (0–32767 logical range)
-- Report size: 6 bytes total (1 report ID + 1 tip byte + 2 X + 2 Y)
+| Field | Size | Notes |
+|---|---|---|
+| Report ID | 1 byte | `0x40` |
+| TipSwitch | 1 bit | touch down/up |
+| X | 16-bit | 0–32767 logical range |
+| Y | 16-bit | 0–32767 logical range |
 
-Fed straight into the kernel's HID input subsystem via `hid_input_report()` — no custom
-processing needed, `hid-generic` + the standard `hid-input` quirk handling take it from there.
+6 bytes total. Forwarded unchanged to the HID input subsystem via
+`hid_input_report()`; `hid-generic` and the standard `hid-input` quirk
+handling take it from there — no custom processing.
 
 ## Report ID 0x01 — Pen/Stylus
 
-Standard Digitizer Pen collection fields: InRange, TipSwitch, BarrelSwitch, Invert, Eraser,
-X, Y, TipPressure. Also forwarded directly via `hid_input_report()`.
+Standard Digitizer-Pen collection fields: InRange, TipSwitch, BarrelSwitch,
+Invert, Eraser, X, Y, TipPressure. Also forwarded directly via
+`hid_input_report()`. Pen behavior has not been validated on hardware; the
+node is published but unqualified.
 
-## A note on a real bug that was here
+## A note on a real bug that lived here
 
-Small reports (like the 8-byte `0x40` report) once triggered a length-check bug: the
-available-buffer check (`avail = rblen - 8`) was computed against the wrong baseline, so
-`rl > avail` incorrectly dropped every standard-mode report. Fixed by passing `rl - 2` to
-`hid_input_report()` (subtracting the 2-byte content-length-field overhead) and checking
-`rl - 2 <= avail`. If you ever see standard-mode reports silently vanishing, this is the kind
-of off-by-a-few-bytes bug to look for first.
+Small reports (like the 6-byte `0x40` report) once triggered a length-check
+bug: the available-buffer check (`avail = rblen - 8`) was computed against
+the wrong baseline, so `rl > avail` incorrectly dropped every standard-mode
+report. The fix passes `rl - 2` to `hid_input_report()` (subtracting the
+2-byte content-length overhead) and checks `rl - 2 <= avail`. If standard
+reports ever vanish silently, this off-by-a-few-bytes class of bug is what
+to look for first.
 
-## What's not needed here
+## What this mode does not give you
 
-Multi-touch (2+ simultaneous fingers) is *not* available in this mode — the firmware's
-built-in coordinate computation only tracks one contact point. Getting real multi-touch
-requires the raw heatmap mode and blob detection covered in
-[Multi-touch Experimental](Multi-touch-Experimental), which is not yet reliable enough for
-daily use.
+Multi-touch (2+ simultaneous fingers) is **not** available here — the
+firmware's coordinate path tracks a single contact. Real multi-touch needs
+raw mode and host-side blob detection, which is not yet reliable enough for
+daily use: see [Multi-touch (Experimental)](Multi-touch-Experimental).
+
+## Connection to issue class "touchscreen died"
+
+A userspace feature query (hidraw `HIDIOCGFEATURE`) issued ~1 s after connect
+used to time out against the device's ~3.6 s settle and was treated as fatal.
+Feature-query timeouts are now non-fatal and `sync_timeout_ms` (default 6000)
+bounds them, so standard mode is robust to such queries — see
+[Protocol](Protocol) and [Architecture](Architecture).
