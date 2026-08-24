@@ -56,9 +56,10 @@ Use `LLVM=1` only for a clang-built kernel. To test modified driver code, run
 
 ## Debugging and recovery
 
-For a boot freeze or initialization failure, follow the opt-in trace procedure
-in [`docs/DEBUGGING.md`](https://github.com/Syax89/SL4A_TouchScreen/blob/main/docs/DEBUGGING.md).
-Start at trace level 1; level 2 logs every transfer and can flood the journal.
+For a boot freeze or initialization failure, run
+`sudo ./tools/sl4a-touch.sh diagnostics` — it collects a full bundle
+(hardware, DKMS, modprobe config, service state, module parameters, sysfs
+stats, Secure Boot state, and driver-related dmesg lines).
 
 Do not use direct ACPI GPIO calls as a recovery method. A full reboot is the
 only supported recovery after a controller freeze or a raw-mode test.

@@ -128,7 +128,8 @@ Larger reads must be split into 64-byte chunks.
 ## References
 
 - `docs/SPI_REGISTERS.md` — Complete register map and bit definitions
-- `docs/decomp/clean/0x4bac.txt` — AMD SPI read handler decomp
-- `docs/decomp/clean/0x3c20_transfer.txt` — Main transfer function decomp
-- `docs/decomp/uefi/AmdSpiHcProtocolDxe.c` — UEFI AMD SPI driver
+- `docs/AMDI0060_CONTRACT.md` — SPI controller contract and quirks
+- `docs/decomp/SURFACE_TRACKER_DECOMP.md` — decompilation notes
+- `tools/ghidra/` — Ghidra scripts used for the analysis
+- `docs/acpi/dsdt.dsl` — DSDT with the device and controller declarations
 - AMD Cezanne FCH BIOS Specification (NDA)
