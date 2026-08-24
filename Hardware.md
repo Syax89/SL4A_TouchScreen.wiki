@@ -58,7 +58,7 @@ The driver uses `_PS0` / `_PS3` for power transitions but NEVER calls `_RST`
 
 The SL3 AMD touchscreen uses a different controller with a larger sensor
 grid, but the same V0 HID-over-SPI transport on the same `AMDI0060`
-controller (issue #6, contributed by guskog):
+controller (values contributed by guskog from real SL3 hardware):
 
 | Property | Value |
 |----------|-------|

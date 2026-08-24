@@ -7,9 +7,9 @@
   controller with `MSHW0162` (SL3) or `MSHW0231` (SL4) touch controller
 - `make`, `clang` or `gcc`, DKMS
 
-## Unified Installer (since 1.4.0)
+## Unified Installer
 
-Since 1.4.0 all operations live in one tool: `tools/sl4a-touch.sh`
+All operations live in one tool: `tools/sl4a-touch.sh`
 (subcommands: `install`, `uninstall`, `activate`, `status`, `logs`,
 `rebuild`, `diagnostics`).
 
@@ -22,8 +22,7 @@ sudo reboot
 
 The installer:
 1. Checks hardware (ACPI `MSHW0231`/`MSHW0162` + `AMDI0060`, DMI product)
-   — no more `--force` needed on SL3 since 1.6.0-dev
-2. Stages the driver source via DKMS (`/usr/src/sl4a-touch-1.5.0/`)
+2. Stages the driver source via DKMS (`/usr/src/sl4a-touch-<version>/`)
 3. Builds and signs `sl4a-spi-amd.ko` + `sl4a-spi-hid.ko`
 4. Writes the profile to `/etc/modprobe.d/sl4a-spi-hid.conf`
 5. Installs `sl4a-touch-activate.service` (auto-activates after every boot)
@@ -67,7 +66,7 @@ Profile parameters live in `/etc/modprobe.d/sl4a-spi-hid.conf`
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `raw_mode` | N | Enable raw heatmap + multi-touch mode |
-| `sync_timeout_ms` | 6000 | Bounds every synchronous request (1.5.0; covers the ~3.6 s device settle) |
+| `sync_timeout_ms` | 6000 | Bounds every synchronous request (covers the ~3.6 s device settle) |
 | `stream_watchdog_ms` | 0 | Runtime streaming watchdog (disabled by default; Windows uses 2000) |
 | `stream_watchdog_max_retries` | 3 | Re-init retries before giving up |
 | `skip_getfeat` | 0 | Skip the connect-time GET_FEATURE exchange |
@@ -118,14 +117,14 @@ sudo dmesg | grep -i "device config"
 
 ## Troubleshooting
 
-### No touch after cold boot (issue #4, fixed in 1.5.0)
+### No touch after cold boot
 
-A HID client's connect-time feature GET_REPORT used to time out after
-1000 ms (the device settles for ~3.6 s) and the driver treated it as
-fatal, killing the touchscreen. Since 1.5.0 feature-query timeouts are
-**non-fatal** and `sync_timeout_ms` (default 6000) bounds every request.
-If recovery is triggered you should see an ACPI `_PS3`→`_PS0` cycle in
-dmesg followed by RESET_RSP, DESCREQ, discovery and state `DONE`.
+A HID client's connect-time feature GET_REPORT can take up to ~3.6 s
+while the device settles. Feature-query timeouts are **non-fatal**:
+`sync_timeout_ms` (default 6000) bounds every synchronous request and a
+timeout leaves the input stream untouched. If recovery is triggered,
+dmesg shows an ACPI `_PS3`→`_PS0` cycle followed by RESET_RSP, DESCREQ,
+discovery and state `DONE`.
 
 ### Secure Boot rejects the modules
 

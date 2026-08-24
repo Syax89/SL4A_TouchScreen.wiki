@@ -13,7 +13,7 @@ sudo ./tools/sl4a-touch.sh install
 sudo reboot
 ```
 
-The unified installer (since 1.4.0) checks for `MSHW0231`/`MSHW0162` +
+The unified installer checks for `MSHW0231`/`MSHW0162` +
 `AMDI0060`, builds `sl4a-spi-amd` and `sl4a-spi-hid` with DKMS for
 every installed kernel with an available build tree, removes obsolete
 `sl4a-touch` DKMS versions, and installs `sl4a-touch-activate.service`
@@ -67,11 +67,10 @@ only supported recovery after a controller freeze or a raw-mode test.
 
 - **No touchscreen after install/update:** reboot, then inspect `systemctl status sl4a-touch-activate`
   and `journalctl -b -k`.
-- **Touchscreen dies after a cold boot (pre-1.5.0):** a connect-time feature
-  GET_REPORT timed out after the old hardcoded 1000 ms and the driver treated
-  it as fatal. Since 1.5.0 feature timeouts are non-fatal and
-  `sync_timeout_ms` (default 6000) covers the ~3.6 s device settle. Update to
-  1.5.0+ and re-test; recovery now uses an ACPI `_PS3`→`_PS0` cycle.
+- **Touchscreen dies after a cold boot:** a connect-time feature GET_REPORT
+  can time out while the device settles (~3.6 s). Feature-query timeouts are
+  non-fatal and `sync_timeout_ms` (default 6000) bounds every synchronous
+  request; recovery uses an ACPI `_PS3`→`_PS0` power cycle.
 - **Secure Boot rejects modules:** the installer generates a DER MOK key —
   enroll it with `sudo mokutil --import /var/lib/dkms/mok.pub`, reboot, then
   run `sudo ./tools/sl4a-touch.sh activate`.

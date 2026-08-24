@@ -33,8 +33,8 @@ a normal HID device.
 | 4 | `DONE` | Forward input reports through `hid_input_report()` |
 
 Standard mode registers HID after state 2 and enters state 4. Runtime input is
-IRQ-driven; a dormant poll fallback (`poll_work`) exists in the raw path but is
-not armed on the current main (its IRQ-edge-loss arming is tracked in PR #7).
+IRQ-driven; a poll fallback exists in the raw path but is not armed in the
+current driver — a lost data-ready IRQ edge is a known limitation.
 
 ## Bulk response reads
 

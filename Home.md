@@ -6,14 +6,11 @@ HID-over-SPI transport on the AMD FCH SPI controller.
 
 **Devices**: MSHW0231 (SL4, 045E:0C19, 72×48 grid) and MSHW0162 (SL3 AMD, 78×52 grid)  
 **Transport**: HID-over-SPI V0 protocol (AMD Cezanne FCH SPI controller V2)  
-**Latest release**: 1.5.0 — GET_REPORT timeout fix, recovery power-cycle  
-**Upcoming**: 1.6.0 — Surface Laptop 3 (AMD) `MSHW0162` support  
 **Alignment**: ~85% with Windows `TouchPenProcessor0C19.dll` pipeline
 
 Device-specific tuning (grid geometry, CapImg sample count, baseline
-frames) is selected by ACPI ID at probe time and logged in dmesg as
-`device config:`. SL4 behavior is unchanged; SL3 uses its native 78×52
-(4056-cell) panel.
+frames) is selected by ACPI ID at probe time: SL4 keeps the original
+72×48 (3456-cell) values, SL3 uses its native 78×52 (4056-cell) panel.
 
 ## Architecture
 
@@ -44,9 +41,9 @@ frames) is selected by ACPI ID at probe time and logged in dmesg as
 |---------|--------|
 | HID report descriptor (936 bytes, 100% wire-read) | Complete |
 | Single-touch + pen (Report ID 0x40 and 0x01) | Stable |
-| Surface Laptop 3 (MSHW0162) probing | Working (issue #6) |
-| Connect-time GET_FEATURE timeout (1.5.0) | Fixed — non-fatal, `sync_timeout_ms` default 6000 |
-| Recovery power-cycle `_PS3`→`_PS0` (1.5.0) | Working — never `_RST` |
+| Surface Laptop 3 (MSHW0162) probing | Working |
+| Connect-time GET_FEATURE timeout | Non-fatal — `sync_timeout_ms` bounds every synchronous request |
+| Recovery power-cycle `_PS3`→`_PS0` | Working — never `_RST` |
 | Multi-touch CCL pipeline (peak gate + flood-fill + Hungarian) | Functional |
 | Touch ellipse (per-blob eigenvalues) | Working |
 | Stationary lock (eliminates pinch-to-zoom jitter) | Working |
