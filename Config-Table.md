@@ -109,3 +109,12 @@ be ported to Linux without equivalent device communication:
 | +0x8DC-0x8EC | `blob_max_distance` | 3 | Base radius (cells) |
 | +0x8D8 | `hold_frames` | 0 | Disabled |
 | +0x8C0 | `pre_assoc_ratio` | 0 | Disabled |
+
+## Per-device geometry
+
+The DLL config table was extracted from the SL4 (`MSHW0231`) firmware
+pipeline. The SL3 AMD controller (`MSHW0162`) uses the same pipeline with
+a different sensor grid selected by ACPI ID at probe time: 78×52
+(4056 CapImg samples) instead of 72×48 (3456), with a 33-frame resting
+baseline instead of 30. See [Hardware](Hardware) and
+[Multi-touch (Experimental)](Multi-touch-Experimental).

@@ -1,20 +1,22 @@
 # Touch Pipeline
 
-The raw multi-touch pipeline processes the 72×48 heatmap (3456 cells) into
-HID multitouch contacts. The pipeline mirrors the Windows
+The raw multi-touch pipeline processes the heatmap — 72×48 (3456 cells) on
+SL4 `MSHW0231`, 78×52 (4056 cells) on SL3 `MSHW0162` — into HID multitouch
+contacts. The pipeline mirrors the Windows
 `TouchPenProcessor0C19.dll` processing chain, with ~85% functional alignment.
 
 ## Pipeline Diagram
 
 ```
-Frame (72×48 heatmap, 3456 cells, 16-bit raw)
+Frame (heatmap — 72×48/3456 SL4, 78×52/4056 SL3; selected by ACPI ID)
   │
   ├─ 1. c590 LUT
   │     Maps raw 16-bit to fixed-point signal:
   │     c590[i] = max(0, 10000 - (i*22 + 6000))
   │
-  ├─ 2. Baseline Subtraction (EMA, 30-frame init)
+  ├─ 2. Baseline Subtraction (EMA, 30-frame SL4 / 33-frame SL3 init)
   │     Per-cell asymmetric EMA: tracks ambient, protects touch cells
+  │     Recovery alpha 7 (12.5%) on both devices
   │
   ├─ 3. Noise Floor
   │     c590 signal < 400 → suppressed

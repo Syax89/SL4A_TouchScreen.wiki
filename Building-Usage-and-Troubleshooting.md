@@ -9,25 +9,27 @@
 ```bash
 git clone https://github.com/Syax89/SL4A_TouchScreen.git
 cd SL4A_TouchScreen
-sudo ./tools/install.sh
+sudo ./tools/sl4a-touch.sh install
 sudo reboot
 ```
 
-The installer checks for `MSHW0231`, builds `spi-amd` and `spi-hid` with DKMS for
+The unified installer (since 1.4.0) checks for `MSHW0231`/`MSHW0162` +
+`AMDI0060`, builds `sl4a-spi-amd` and `sl4a-spi-hid` with DKMS for
 every installed kernel with an available build tree, removes obsolete
-`sl4a-touch` DKMS versions, and enables `sl4a-touch.service` for boot. It
-deliberately leaves active modules untouched: replacing the AMD SPI controller
-while running can freeze the system. Reboot is required after every install or update.
+`sl4a-touch` DKMS versions, and installs `sl4a-touch-activate.service`
+for boot activation. It deliberately leaves active modules untouched:
+replacing the AMD SPI controller while running can freeze the system.
+Reboot is required after every install or update.
 
-The installer chooses the compiler required by the running kernel. Secure Boot
-depends on the distribution's DKMS signing configuration. If the module is
-rejected after reboot, enroll the distribution-managed DKMS signing key through
-its documented MOK process.
+The installer chooses the compiler required by the running kernel. With
+Secure Boot enabled it generates/re-encodes the DKMS MOK signing key
+(DER-encoded, required by `mokutil`); enroll it once with
+`sudo mokutil --import /var/lib/dkms/mok.pub` and reboot.
 
 ## Uninstall
 
 ```bash
-sudo ./tools/uninstall.sh
+sudo ./tools/sl4a-touch.sh uninstall
 sudo reboot
 ```
 
@@ -48,11 +50,9 @@ make LLVM=1 -C /lib/modules/$(uname -r)/build M=$PWD/driver modules
 ```
 
 Use `LLVM=1` only for a clang-built kernel. To test modified driver code, run
-`sudo ./tools/install.sh` from the checkout and reboot. Do not use `rmmod`,
-`insmod`, or a systemd restart to replace `spi-amd` on a live system.
-
-`tools/rebuild_and_install.sh` is a compile check that synchronizes the service
-file if necessary; it does not install or reload modules.
+`sudo ./tools/sl4a-touch.sh rebuild` (compile check) or
+`sudo ./tools/sl4a-touch.sh install` from the checkout and reboot. Do not use
+`rmmod`, `insmod`, or a systemd restart to replace `spi-amd` on a live system.
 
 ## Debugging and recovery
 
@@ -65,10 +65,16 @@ only supported recovery after a controller freeze or a raw-mode test.
 
 ## Common issues
 
-- **No touchscreen after install/update:** reboot, then inspect `systemctl status sl4a-touch`
+- **No touchscreen after install/update:** reboot, then inspect `systemctl status sl4a-touch-activate`
   and `journalctl -b -k`.
-- **Secure Boot rejects modules:** follow the distribution's DKMS/MOK enrollment
-  procedure, then reboot.
+- **Touchscreen dies after a cold boot (pre-1.5.0):** a connect-time feature
+  GET_REPORT timed out after the old hardcoded 1000 ms and the driver treated
+  it as fatal. Since 1.5.0 feature timeouts are non-fatal and
+  `sync_timeout_ms` (default 6000) covers the ~3.6 s device settle. Update to
+  1.5.0+ and re-test; recovery now uses an ACPI `_PS3`→`_PS0` cycle.
+- **Secure Boot rejects modules:** the installer generates a DER MOK key —
+  enroll it with `sudo mokutil --import /var/lib/dkms/mok.pub`, reboot, then
+  run `sudo ./tools/sl4a-touch.sh activate`.
 - **`raw_mode=1` does not stream or leaves touch unusable:** this is expected for
   the experimental path; reboot and return to default `raw_mode=0`.
 - **Service appears failed immediately after a kernel update:** this can occur

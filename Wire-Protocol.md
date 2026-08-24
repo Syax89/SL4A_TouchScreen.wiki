@@ -2,8 +2,8 @@
 
 ## HID-over-SPI V0 framing
 
-MSHW0231 uses HidSpiDeviceV0. The response header is found at offset 5 of the
-response prefix:
+MSHW0231 (SL4) and MSHW0162 (SL3 AMD) use HidSpiDeviceV0. The response
+header is found at offset 5 of the response prefix:
 
 ```
 [TYPE:4 | VERSION:4] [u16 LE report_length] [0x5A sync]

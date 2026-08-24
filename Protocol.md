@@ -3,7 +3,9 @@
 The MSHW0231 touch controller uses the HID-over-SPI Version 0 protocol,
 defined in the Microsoft HIDSPI specification. This page documents the
 protocol as implemented by the Linux driver, cross-referenced against
-decompiled Windows `hidspi.sys` and `HidSpiCx.sys`.
+decompiled Windows `hidspi.sys` and `HidSpiCx.sys`. The Surface Laptop 3
+AMD controller (`MSHW0162`) uses the same V0 transport — every frame-level
+detail here applies to both devices.
 
 ## Protocol Discovery
 

@@ -1,6 +1,6 @@
 # Hardware Reference
 
-## Device: MSHW0231 (045E:0C19)
+## Device: MSHW0231 (045E:0C19) — Surface Laptop 4 (AMD)
 
 Surface Laptop 4 (AMD) touchscreen controller, connected via SPI bus
 on the AMD Cezanne (Ryzen 4000/5000 Mobile) FCH.
@@ -53,6 +53,24 @@ Device (TPD0) {
 
 The driver uses `_PS0` / `_PS3` for power transitions but NEVER calls `_RST`
 (M010), which physically destroys the device on this hardware.
+
+## Device: MSHW0162 — Surface Laptop 3 (AMD)
+
+The SL3 AMD touchscreen uses a different controller with a larger sensor
+grid, but the same V0 HID-over-SPI transport on the same `AMDI0060`
+controller (issue #6, contributed by guskog):
+
+| Property | Value |
+|----------|-------|
+| ACPI ID | MSHW0162 |
+| Touch grid | 78 columns × 52 rows (4056 cells) |
+| Technology | Mutual-capacitance projective touch |
+| Transport | HID-over-SPI V0 (same as MSHW0231) |
+| SPI controller | `AMDI0060` (same as SL4) |
+
+The driver selects the grid geometry, CapImg raster count (4056) and
+baseline frames (33) from the ACPI ID at probe time; SL4 keeps its
+original 3456/30 values.
 
 ## AMD FCH SPI Controller
 
