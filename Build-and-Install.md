@@ -39,9 +39,18 @@ sudo reboot
 ```bash
 sudo ./tools/sl4a-touch.sh activate   # bind modules now (no reboot)
 sudo ./tools/sl4a-touch.sh status     # hardware + runtime state
-sudo ./tools/sl4a-touch.sh logs       # systemd + dmesg driver lines
-sudo ./tools/sl4a-touch.sh diagnostics  # full diagnostic bundle
+sudo ./tools/sl4a-touch.sh logs       # full diagnostic bundle, one text file
 ```
+
+The bundle is written to
+`sl4a-touch-diagnostics-<date>-<time>.txt` (or the path given with `-o`) and
+holds everything a problem report needs on its own: OS and checkout revision,
+ACPI/DMI identity, DKMS and modprobe state, the activation service, loaded
+modules, every module parameter, the driver's sysfs stats (`build_info`,
+`ready`, `lifecycle_status`, `seq_state`, `protocol_stats`, `baseline_status`,
+error counters), the **last captured frame as raw bytes**, and the
+last 300 driver dmesg lines — which include the per-blob lines when
+`sl4a_debug_level=2` is set.
 
 ## Secure Boot
 
