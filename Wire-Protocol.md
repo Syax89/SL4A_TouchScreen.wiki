@@ -8,19 +8,20 @@ shapes, header decoding, and the AMD FCH PIO read invariant.
 ### Request frame (host → device)
 
 ```
-[opcode:u8 = 0x02] [opcode:u8 = 0x02] [register:u32 LE] [content_id:u8] [len:u16 LE] [payload...]
+[opcode:u8 = 0x02] [register:u32 LE] [content_id:u8] [len:u16 LE] [payload...]
 ```
 
-The opcode is **doubled** (`0x02 0x02`); the register is the descriptor-relative
-address (e.g. `0x0001` = DESCREQ register, `0x0003` = command register).
-`content_id` selects the operation (`0x00` DESCREQ, `0xC2` vendor init), `len`
-is the payload length.
+The opcode is a single `0x02` in the frames this device is driven with; a
+driver option emits a doubled-opcode variant instead. The register is the
+descriptor-relative address (e.g. `0x0001` = DESCREQ register, `0x0003` =
+command register). `content_id` selects the operation (`0x00` DESCREQ, `0xC2`
+vendor init), `len` is the payload length.
 
-Example — canonical DESCREQ (11 bytes):
+Example — canonical DESCREQ (10 bytes):
 
 ```
-02 02 00 00 01 42 00 00 03 00 00
-    └──reg 0x0001──┘  └id=0x00┘ └len=3┘
+02 00 00 01 42 00 00 03 00 00
+   └─reg 0x0001─┘ └id=0x00┘ └len=3┘
 ```
 
 ### Response prefix (device → host)
@@ -35,15 +36,23 @@ The driver locates the header by scanning for the **sync byte `0x5A`**
 | Field | Size | Meaning |
 |---|---|---|
 | `TYPE` (high nibble, byte 0) | 4 bits | Response type (see table below) |
-| `VERSION` (low nibble, byte 0) | 4 bits | Protocol version (0 for V0) |
-| `report_length` | u16 LE | Length of the whole report |
+| `VERSION` (low nibble, byte 0) | 4 bits | Protocol version; the frames this device sends carry `2` |
+| `report_length` | 12 bits | Body length in **4-byte words**: the low four bits are the high nibble of byte 1, the high eight bits are byte 2, and the byte count is that value × 4 |
 | `sync` | 1 byte | Always `0x5A` |
 | `content_length` | u16 LE | Unpadded semantic length of the body |
 | `content_id` | u8 | Content identifier (`0x0C` raw, `0x40` touch, `0x01` pen…) |
 | payload | — | Body bytes |
 
-In practice the header is found at **offset 5** of the read buffer; the driver
-accepts only that position in the poll fallback path.
+The header sits at **offset 5** of the read buffer for the frames the
+reference driver's device sends, and at **offset 8** for this panel, which
+prefixes every answer with three bytes:
+
+```
+[0x01] [status] [0xEE]   then the frame above
+```
+
+The driver accepts both positions — `5` and `8` — and drops anything else as a
+malformed header.
 
 ### Read approval (host → device)
 

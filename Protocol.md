@@ -28,7 +28,7 @@ table selects per-device tuning from the ACPI ID (see [Architecture](Architectur
 
 Every exchange is host-initiated over one SPI transaction:
 
-1. Host writes a **request frame** (TX-only) — opcode `0x02` doubled, a 4-byte
+1. Host writes a **request frame** (TX-only) — opcode `0x02` (a single one; a driver option emits a doubled variant), a 4-byte
    register address, a content ID and a length (see [Wire Protocol](Wire-Protocol)).
 2. The device asserts the data-ready GPIO **IRQ** when a response is available.
 3. Host sends a 9-byte **read approval** (`0x0B` frame with `0xFF` trailer),
@@ -110,7 +110,7 @@ Raw mode adds three commands before discovery completes:
 | SET_FEATURE | `sf_cmd` | `0x0003` | `0x04` | report ID `0x05`, value `0x01` |
 
 ```c
-/* vendor init (19 bytes): opcode 0x02 doubled, reg 0x0003, content_id 0xC2 */
+/* vendor init (18 bytes): opcode 0x02, reg 0x0003, content_id 0xC2 */
 02 02 00 00 03 C2 00 03 0A 00 56 BD 0C EE 5B 44 4C 00 00
 
 /* SET_FEATURE ID5=1 (15 bytes): report 0x05, value 0x01 */
