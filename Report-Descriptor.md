@@ -17,9 +17,14 @@ it counts:
 | **945** | wire | 940 plus the 5-byte `FF FF FF FF FF` preamble before the body |
 
 The device descriptor follows the same pattern one size down: 28 bytes of
-structure, 31 with its prefix, 32 with the pad. A read is sized from the frame
-layer — the length its own header announces — while parsing and buffer sizing
-use the content layer. The prefix and the pad are transport, not descriptor.
+structure, 31 with its prefix, 32 with the pad. The gap between the content and
+the frame number is not a constant — it is three bytes of prefix plus whatever
+pads the body to the next 4-byte word, which is 4 for this descriptor but 2 for
+a raw sensor frame (4302 bytes of body, 4304 on the frame).
+
+A read is sized from the frame layer — the length its own header announces —
+while parsing and buffer sizing use the content layer. The prefix and the pad
+are transport, not descriptor.
 
 ## Collections at a glance
 
