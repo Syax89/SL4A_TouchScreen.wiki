@@ -13,6 +13,8 @@ on the AMD Cezanne (Ryzen 4000/5000 Mobile) FCH.
 | HID Product ID | 0x0C19 |
 | ACPI ID | MSHW0231 |
 | Touch grid | 72 columns × 48 rows (3456 cells) |
+| CapImg raster | 3456 bytes, one byte per cell, row-major, row stride = 72 (no padding) |
+| Resting level | `0xB4` (180) in the raster |
 | Technology | Mutual-capacitance projective touch |
 | Report rate | ~100 Hz (raw mode) |
 | SPI clock | 12 MHz (initial), configurable |
@@ -64,6 +66,7 @@ controller (values contributed by guskog from real SL3 hardware):
 |----------|-------|
 | ACPI ID | MSHW0162 |
 | Touch grid | 78 columns × 52 rows (4056 cells) |
+| CapImg raster | 4056 bytes, one byte per cell, row-major, row stride = 78 (no padding) |
 | Technology | Mutual-capacitance projective touch |
 | Transport | HID-over-SPI V0 (same as MSHW0231) |
 | SPI controller | `AMDI0060` (same as SL4) |
