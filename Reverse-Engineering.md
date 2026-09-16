@@ -58,7 +58,7 @@ Kernel mode
 ### 3. Config table extraction
 
 The `TouchPenProcessor0C19.dll` static configuration table lives at virtual
-address `0x1808E0460` (file offset `0x8DF060`, `.rdata`). Extraction:
+address `0x1808E0460` (file offset `0x8DF060`, `.data`). Extraction:
 
 1. locate the table base via cross-reference to the pipeline init function
    (FUN_180600c40),
@@ -89,6 +89,35 @@ The CCL pipeline was validated by comparing driver output against:
   heatmap fixtures through the real pipeline code (`tests/fixtures/raw-replay/`).
 
 ## Known gaps
+
+### Detector input plane
+
+The per-frame detector reads a byte plane whose row stride is 288 bytes while
+the image occupies only the first 72 bytes of each row — the plane is filled by
+the transport side and its pre-processing (accumulation, baseline handling) is
+not established. Scoring the raw CapImg raster with the detector's kernel and
+peak threshold does not reproduce the published contacts.
+
+**Impact**: the Linux peak criterion is the driver's own (rise threshold, noise
+floor, weight gate); it cannot be aligned with the reference until the plane's
+contents are understood.
+
+### Per-frame list provenance
+
+The frame carries two lists the detector consumes: a blob list (count plus
+4-byte `{x, y}` records) and a 16-slot fixed-point list (count plus u16
+entries). No writer for either exists in the DLL, and their values are not
+found in the raw device payload region.
+
+**Impact**: the Linux pipeline detects its own peaks and blobs; the reference
+candidate source cannot be replicated directly.
+
+### Centroid refinement (5×5)
+
+The published peak position is refined by a 5×5 centroid step whose moment
+accumulators and clamping are not fully modelled.
+
+**Impact**: reference positions can be compared only to the nearest cell.
 
 ### Mahalanobis contact classifier (FUN_180601690)
 

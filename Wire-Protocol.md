@@ -66,6 +66,15 @@ trailer:
 | 7 | `DEVICE_DESC` — V0 device descriptor (28 bytes) | [Protocol](Protocol) |
 | 8 | `RPT_DESC` — HID report descriptor (936 bytes) | [Report Descriptor](Report-Descriptor) |
 
+## Contact reports (device → host)
+
+In standard touch mode the device also sends its own contact reports (report
+ID 8): a 16-bit scan-time stamp, a constant field block and a CRC16. The
+coordinates sit inside that block as pairs of **float32 in raster-cell units**,
+so they land on the same grid as the CapImg raster and can be compared
+directly with the driver's centroids. The raw pipeline streams CapImg frames
+(content `0x0C`) instead and does not consume these reports.
+
 ## PIO read invariant (64-byte continuations)
 
 The AMD FCH SPI V2 controller has a **70-byte FIFO** (71 slots, 32-bit each).
