@@ -11,7 +11,7 @@
 
 All operations live in one tool: `tools/sl4a-touch.sh`
 (subcommands: `install`, `uninstall`, `activate`, `status`, `logs`,
-`rebuild`, `diagnostics`).
+`rebuild`).
 
 ```bash
 git clone https://github.com/Syax89/SL4A_TouchScreen.git
@@ -48,7 +48,8 @@ holds everything a problem report needs on its own: OS and checkout revision,
 ACPI/DMI identity, DKMS and modprobe state, the activation service, loaded
 modules, every module parameter, the driver's sysfs stats (`build_info`,
 `ready`, `lifecycle_status`, `seq_state`, `protocol_stats`, `baseline_status`,
-error counters), the **last captured frame as raw bytes**, and the
+error counters), the **last captured frame's cell field** (one byte per cell,
+3456 bytes on MSHW0231 / 4056 on MSHW0162) as hex, and the
 last 300 driver dmesg lines — which include the per-blob lines when
 `sl4a_debug_level=2` is set.
 
