@@ -45,7 +45,8 @@ The driver locates the header by scanning for the **sync byte `0x5A`**
 
 The header sits at **offset 5** of the read buffer for the frames the
 reference driver's device sends, and at **offset 8** for this panel, which
-prefixes every answer with three bytes:
+prefixes its raw-mode answers with three bytes (never seen in a capture, which
+records the reference driver's standard-mode traffic):
 
 ```
 [0x01] [status] [0xEE]   then the frame above
