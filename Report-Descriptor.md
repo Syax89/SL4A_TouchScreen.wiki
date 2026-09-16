@@ -4,6 +4,23 @@ The touch controller returns a **936-byte HID report descriptor** in the
 `RPT_DESC` (type 8) response. It declares three collections: the pen
 stylus, the touchscreen, and a vendor/raw collection used in raw mode.
 
+### Four lengths, four layers
+
+The same descriptor is described by four numbers, and each is correct for what
+it counts:
+
+| Number | Layer | What it counts |
+|---|---|---|
+| **936** | content | the descriptor bytes themselves, as `wReportDescLength` declares |
+| **939** | V0 body | 936 plus a 3-byte prefix (u16 total length, u8 content id) |
+| **940** | frame | 939 plus one pad byte, which aligns the body to a 4-byte word |
+| **945** | wire | 940 plus the 5-byte `FF FF FF FF FF` preamble before the body |
+
+The device descriptor follows the same pattern one size down: 28 bytes of
+structure, 31 with its prefix, 32 with the pad. A read is sized from the frame
+layer — the length its own header announces — while parsing and buffer sizing
+use the content layer. The prefix and the pad are transport, not descriptor.
+
 ## Collections at a glance
 
 | Usage | Report ID | Purpose | Details |
