@@ -8,7 +8,52 @@ is compiled in `driver/mshw0231-raw.c` with every constant in
 
 The input is a **CapImg frame** — 3456 cells (72×48) on SL4 `MSHW0231`,
 4056 cells (78×52) on SL3 `MSHW0162`; the grid is selected by ACPI ID at
-probe (see [Architecture](Architecture)).
+probe (see [Architecture](Architecture)). The raster is one byte per cell,
+row-major, **row stride = grid width** (no padding); the resting level is
+`0xB4` (180) and a touch *lowers* the byte.
+
+## Reference chain: the Windows detector
+
+The DLL splits the work differently from the Linux pipeline below: a
+per-frame **detector** selects one peak, and a separate **tracker** turns the
+sequence of peaks into contacts. The detector's stages:
+
+```
+frame (raster + per-frame lists)
+  │
+  ├─ a. Candidates — from the frame's blob list, each blob contributes
+  │      itself plus its four distance-1 neighbours, deduped, in one flat
+  │      list (capacity 25)
+  ├─ b. Isolation gate — reject when any of the four cells at ±5 cells
+  │      (cardinal axes) reads below 135; out-of-raster samples pass
+  ├─ c. Score — 11×11 kernel (Σ = 1.5513) × c590 over the window
+  └─ d. Publish — the highest-scoring survivor, if it reaches 0.05
+         (0.04 in the alternate state); one peak per frame
+```
+
+Notes that matter when comparing with the Linux chain:
+
+- the image the detector reads is a 288-byte-row plane where only the first
+  72 bytes of each row carry the SL4 image; the raster layout of the frame
+  itself is the 72-byte stride documented above;
+- the frame is filled by the transport side, and the DLL publishes its result
+  back into the same object (peak position, flags) — the tracker reads it
+  from there;
+- one peak per frame means multi-contact output comes from the tracker
+  (see [Multi-touch (Experimental)](Multi-touch-Experimental)), never from
+  the detector.
+
+| Windows stage | Linux equivalent |
+|---|---|
+| a. candidates from the frame's lists | 4. peak detection, 5. CCL |
+| b. ±5 isolation gate | (no direct equivalent — see below) |
+| c. 11×11 kernel score | 3. signal rise + noise floor |
+| d. one peak per frame | 11. MT emission (driver publishes all blobs) |
+
+The ±5 gate has no counterpart in the Linux chain: the driver keeps a blob
+when its rise passes the touch threshold and its weight passes
+`blob_min_weight`, while the reference implementation additionally requires
+the deflection to have decayed at five cells in all four cardinal directions.
 
 ## Processing chain
 

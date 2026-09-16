@@ -39,6 +39,24 @@ centroids and orientation. It does not provide calibrated multitouch
 coordinates: gain adaptation, blob separation and per-device calibration are
 incomplete.
 
+## Track lifecycle (reference model)
+
+The detector publishes **one peak per frame** (see [Touch Pipeline](Pipeline));
+the tracker turns that sequence of peaks into contacts:
+
+| Step | Rule |
+|---|---|
+| Handover | A peak within **6 cells** of a track's prediction closes that track and releases its slot ids; the peak opens a new track (the usual case while a contact moves) |
+| Free survival | A track further than 6 cells from the peak keeps its position and survives while **its own cell** still reads `c590 ≥ 0.04` (400 fixed point) |
+| Release | A track that fails the survival test is dropped, its ids return to the pool, and the active-contact count is decremented |
+
+The survival test is **absolute**: it is evaluated on that contact's own cell,
+never against the frame's strongest blob. A weak third contact therefore keeps
+being reported next to two strong ones. The Linux chain approximates the same
+behaviour through its merge and assignment stages (§7 and §9 of
+[Touch Pipeline](Pipeline)) with the ghost-merge radii and association radii
+listed in [Config Table](Config-Table).
+
 ## Reliability mechanisms
 
 | Mechanism | Behavior |
