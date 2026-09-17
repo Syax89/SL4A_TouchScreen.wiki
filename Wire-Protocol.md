@@ -57,14 +57,17 @@ malformed header.
 
 ### Read approval (host → device)
 
-Before reading a response, the host sends a 9-byte `0x0B` frame with a `0xFF`
-trailer:
+Before reading a response, the host sends a `0x0B` frame. Two shapes exist:
 
 ```
-0B 0B ... FF
+reference: 0B 00 00 00 FF 00 00 <reg> 00   (9 bytes; register at offset 7)
+legacy:    0B <reg3> FF                     (5 bytes; register in the address field)
 ```
 
-(`SPI_HID_PROTOCOL_READ_OPCODE = 0x0b`; the write opcode is `0x02`.)
+The driver's default is the **legacy** shape (`read_frame_variant=1`), the only
+shape this panel answers (field sweep 2026-09-16); the reference shape is
+`read_frame_variant=0`, both is `2`. (`SPI_HID_WIRE_OPCODE_READ = 0x0B`; the
+write opcode is `0x02`.)
 
 ## Response types
 
@@ -107,7 +110,7 @@ FIFO `0x85`, selecting an unwritten slot that returns stale `0xFF` data.
 | Offset | Register | Purpose |
 |---:|---|---|
 | `0x1D` | `ALT_CS` | Alternate chip select (physical ALT_CS 1 for this board) |
-| `0x22` | `SPI100_SPEED_CONFIG` | SPI speed tiers (index 0 = 12.5 MHz default) |
+| `0x22` | `SPI100_SPEED_CONFIG` | SPI speed tiers (index 0 = 12 MHz default) |
 | `0x45` | `OPCODE_REG` | V2 transaction opcode |
 | `0x47` | `CMD_TRIGGER` | Bit 7 starts a transaction |
 | `0x48` | `TX_COUNT` | Transmitted byte count (≤ FIFO depth − 4) |
@@ -123,11 +126,11 @@ first 3 bytes of received data are corrupted.
 ## Example: standard enumeration on the wire
 
 ```
-Host  → [02 02 00 00 01 42 00 00 03 00 00]        DESCREQ (register 0x0001)
+Host  → [02 00 00 01 42 00 00 03 00 00]           DESCREQ (register 0x0001)
 Device→ [IRQ]
-Host  → [0B 0B ... FF]                            read approval
+Host  → [0B 00 00 03 FF]                          read approval (legacy 5-byte, register 3)
 Device→ [70 1C 00 5A ... 28-byte DEVICE_DESC]     type=7 ver=0, len 0x001C
-Host  → [02 02 ...]                               second descriptor request
+Host  → [02 00 00 02 42 00 00 03 00 00]           second descriptor request
 Device→ [80 A9 03 5A ... 936-byte RPT_DESC]       type=8 ver=0, len 0x03A9
 ```
 

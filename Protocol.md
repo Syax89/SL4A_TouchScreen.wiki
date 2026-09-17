@@ -31,8 +31,11 @@ Every exchange is host-initiated over one SPI transaction:
 1. Host writes a **request frame** (TX-only) — opcode `0x02` (a single one; a driver option emits a doubled variant), a 4-byte
    register address, a content ID and a length (see [Wire Protocol](Wire-Protocol)).
 2. The device asserts the data-ready GPIO **IRQ** when a response is available.
-3. Host sends a 9-byte **read approval** (`0x0B` frame with `0xFF` trailer),
-   then reads the response from the FIFO.
+3. Host sends a **read approval** (`0x0B` frame), then reads the response from
+   the FIFO. The driver's default is the field-settled **5-byte legacy shape**
+   (`0B <reg3> FF`, register in the address field) — the only shape this panel
+   answers; the 9-byte reference shape (register at offset 7) is
+   `read_frame_variant=0` and silent on it.
 
 All input is IRQ-driven; there is no polling in normal operation.
 
@@ -87,7 +90,7 @@ power-on ──► RESET_RSP ──► DESCREQ ──► DEVICE_DESC ──► R
 2. **`DESCREQ`**: canonical frame, `content_id=0`, `len=3`, register `0x0001`:
 
    ```
-   02 02 00 00 01 42 00 00 03 00 00
+   02 00 00 01 42 00 00 03 00 00
    ```
 3. **`DEVICE_DESC`** (type 7): 28-byte descriptor; the driver reads it, then
    issues the second descriptor request for the report descriptor.
@@ -111,14 +114,19 @@ Raw mode adds three commands before discovery completes:
 
 ```c
 /* vendor init (18 bytes): opcode 0x02, reg 0x0003, content_id 0xC2 */
-02 02 00 00 03 C2 00 03 0A 00 56 BD 0C EE 5B 44 4C 00 00
+02 00 00 03 C2 00 03 0A 00 56 BD 0C EE 5B 44 4C 00 00
 
-/* SET_FEATURE ID5=1 (15 bytes): report 0x05, value 0x01 */
-02 02 00 00 03 82 00 03 04 00 05 01 00 00 00
+/* SET_FEATURE ID5=1 (14 bytes): report 0x05, value 0x01 */
+02 00 00 03 82 00 03 04 00 05 01 0C EE 5B
 
-/* GET_FEATURE (11 bytes) */
-02 02 00 00 03 42 00 04 03 00 06
+/* GET_FEATURE (10 bytes) */
+02 00 00 03 42 00 04 03 00 06
 ```
+
+These are the wire frames the driver sends by default: one `0x02` opcode, and
+the `0C EE 5B` device-key trailer on the short commands. The doubled-opcode
+legacy form (`02 02 …`, zeroed trailer) is emitted only with
+`wire_double_opcode=1`; every frame is byte-pinned in `tests/wire_frames_test.c`.
 
 After SET_FEATURE the device starts streaming raw **CapImg frames**
 (`content_id=0x0C`, ~4302–4304 bytes) — see

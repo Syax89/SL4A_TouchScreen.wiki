@@ -110,7 +110,7 @@ PIO (Programmed I/O) and DMA modes. The Linux driver uses V2 PIO mode.
 
 | Speed Index | Clock | Notes |
 |-------------|-------|-------|
-| 0 | 12.5 MHz | Default / safe speed |
+| 0 | 12 MHz | Default / safe speed |
 | 1 | 25 MHz | Requires SPI100 mode |
 | Higher | Up to 100 MHz | Requires evaluation |
 
