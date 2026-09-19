@@ -12,10 +12,12 @@ shapes, header decoding, and the AMD FCH PIO read invariant.
 ```
 
 The opcode is a single `0x02` in the frames this device is driven with; a
-driver option emits a doubled-opcode variant instead. The register is the
-descriptor-relative address (e.g. `0x0001` = DESCREQ register, `0x0003` =
-command register). `content_id` selects the operation (`0x00` DESCREQ, `0xC2`
-vendor init), `len` is the payload length.
+driver option (`wire_double_opcode=1`) emits a doubled-opcode variant instead.
+Note: both installer profiles currently set `wire_double_opcode=1`; the
+single-opcode form is the code default, not the installed default.
+The register is the descriptor-relative address (e.g. `0x0001` = DESCREQ
+register, `0x0003` = command register). `content_id` selects the operation
+(`0x00` DESCREQ, `0xC2` vendor init), `len` is the payload length.
 
 Example — canonical DESCREQ (10 bytes):
 
@@ -43,10 +45,9 @@ The driver locates the header by scanning for the **sync byte `0x5A`**
 | `content_id` | u8 | Content identifier (`0x0C` raw, `0x40` touch, `0x01` pen…) |
 | payload | — | Body bytes |
 
-The header sits at **offset 5** of the read buffer for the frames the
-reference driver's device sends, and at **offset 8** for this panel, which
-prefixes its raw-mode answers with three bytes (never seen in a capture, which
-records the reference driver's standard-mode traffic):
+The header sits at **offset 5** of the read buffer for a plain reference frame,
+and at **offset 8** for this panel, which prefixes its raw-mode answers with
+three bytes:
 
 ```
 [0x01] [status] [0xEE]   then the frame above
@@ -64,29 +65,26 @@ reference: 0B 00 00 00 FF 00 00 <reg> 00   (9 bytes; register at offset 7)
 legacy:    0B <reg3> FF                     (5 bytes; register in the address field)
 ```
 
-The driver's default is the **legacy** shape (`read_frame_variant=1`), the only
-shape this panel answers (field sweep 2026-09-16); the reference shape is
-`read_frame_variant=0`, both is `2`. (`SPI_HID_WIRE_OPCODE_READ = 0x0B`; the
-write opcode is `0x02`.)
+The builder decodes the register from **offset 7** in the nine-byte reference
+shape; a five-byte frame with the register in the address field asks for
+register 0 and is answered with the device's `RESET_RSP`. `read_frame_variant`
+selects the shape: `1` (legacy, the default), `0` (reference), `2` (both).
+(`SPI_HID_WIRE_OPCODE_READ = 0x0B`; the write opcode is `0x02`.)
+
+> **Note — observed on hardware, not derivable from the source.** On this panel
+the five-byte, address-field form is the one that answered and the nine-byte
+reference form stayed silent; that field result is why the default is
+`read_frame_variant=1`.
 
 ## Response types
 
 | Type | Name | See |
 |---:|---|---|
-| 1 | `DATA` — runtime input report | [Standard Touch Mode](Standard-Touch-Mode), [Multi-touch](Multi-touch-Experimental) |
+| 1 | `DATA` — runtime input report | [Standard Touch Mode](Standard-Touch-Mode), [Multi-touch (Beta)](Multi-touch-Experimental) |
 | 3 | `RESET_RSP` — power-on reset | [Protocol](Protocol) |
 | 5 | `GET_FEAT_RESP` — feature response | [Protocol](Protocol) |
 | 7 | `DEVICE_DESC` — V0 device descriptor (28 bytes) | [Protocol](Protocol) |
 | 8 | `RPT_DESC` — HID report descriptor (936 bytes) | [Report Descriptor](Report-Descriptor) |
-
-## Contact reports (device → host)
-
-In standard touch mode the device also sends its own contact reports (report
-ID 8): a 16-bit scan-time stamp, a constant field block and a CRC16. The
-coordinates sit inside that block as pairs of **float32 in raster-cell units**,
-so they land on the same grid as the CapImg raster and can be compared
-directly with the driver's centroids. The raw pipeline streams CapImg frames
-(content `0x0C`) instead and does not consume these reports.
 
 ## PIO read invariant (64-byte continuations)
 
@@ -110,7 +108,7 @@ FIFO `0x85`, selecting an unwritten slot that returns stale `0xFF` data.
 | Offset | Register | Purpose |
 |---:|---|---|
 | `0x1D` | `ALT_CS` | Alternate chip select (physical ALT_CS 1 for this board) |
-| `0x22` | `SPI100_SPEED_CONFIG` | SPI speed tiers (index 0 = 12 MHz default) |
+| `0x22` | `SPI100_SPEED_CONFIG` | SPI speed tiers (bus default 33.33 MHz) |
 | `0x45` | `OPCODE_REG` | V2 transaction opcode |
 | `0x47` | `CMD_TRIGGER` | Bit 7 starts a transaction |
 | `0x48` | `TX_COUNT` | Transmitted byte count (≤ FIFO depth − 4) |
@@ -120,8 +118,7 @@ FIFO `0x85`, selecting an unwritten slot that returns stale `0xFF` data.
 `TX_COUNT` must always leave at least 4 bytes of FIFO space for the
 controller's internal status word; larger reads are split into 64-byte chunks.
 The `TX_COUNT=3` quirk (instead of 0) correctly triggers the full-duplex read
-phase and matches Windows `amdspi.sys` at function `0x4bac` — without it the
-first 3 bytes of received data are corrupted.
+phase — without it the first 3 bytes of received data are corrupted.
 
 ## Example: standard enumeration on the wire
 
@@ -129,10 +126,10 @@ first 3 bytes of received data are corrupted.
 Host  → [02 00 00 01 42 00 00 03 00 00]           DESCREQ (register 0x0001)
 Device→ [IRQ]
 Host  → [0B 00 00 03 FF]                          read approval (legacy 5-byte, register 3)
-Device→ [70 1C 00 5A ... 28-byte DEVICE_DESC]     type=7 ver=0, len 0x001C
+Device→ [72 1C 00 5A ... 28-byte DEVICE_DESC]     type=7 ver=2, len 0x001C
 Host  → [02 00 00 02 42 00 00 03 00 00]           second descriptor request
-Device→ [80 A9 03 5A ... 936-byte RPT_DESC]       type=8 ver=0, len 0x03A9
+Device→ [82 A9 03 5A ... 936-byte RPT_DESC]       type=8 ver=2, len 0x03A9
 ```
 
-`0x70` = type 7 (`DEVICE_DESC`) + version 0; `0x80` = type 8 (`RPT_DESC`) +
-version 0. Full sequence context and timing: [Protocol](Protocol).
+`0x72` = type 7 (`DEVICE_DESC`) + version 2; `0x82` = type 8 (`RPT_DESC`) +
+version 2. Full sequence context and timing: [Protocol](Protocol).

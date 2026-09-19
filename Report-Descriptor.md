@@ -1,8 +1,8 @@
 # HID Report Descriptor
 
 The touch controller returns a **936-byte HID report descriptor** in the
-`RPT_DESC` (type 8) response. It declares three collections: the pen
-stylus, the touchscreen, and a vendor/raw collection used in raw mode.
+`RPT_DESC` (type 8) response. It declares the pen stylus, the touchscreen, and
+a vendor/raw collection used in raw mode.
 
 ### Four lengths, four layers
 
@@ -32,7 +32,7 @@ are transport, not descriptor.
 |---|---|---|---|
 | Digitizer — Pen | `0x01` | Stylus: InRange, TipSwitch, BarrelSwitch, Invert, Eraser, X, Y, TipPressure | [Standard Touch Mode](Standard-Touch-Mode) |
 | Digitizer — TouchScreen | `0x40` | Single-touch: TipSwitch, X (0–32767), Y (0–32767), 6 bytes total | [Standard Touch Mode](Standard-Touch-Mode) |
-| Vendor (raw) | `0x0C` | CapImg sensor frames (~4302 bytes) consumed by the raw pipeline | [Multi-touch (Experimental)](Multi-touch-Experimental) |
+| Vendor (raw) | `0x0C` | CapImg sensor frames (~4302 bytes) consumed by the raw pipeline | [Multi-touch (Beta)](Multi-touch-Experimental) |
 
 ## How the driver uses it
 
@@ -48,9 +48,8 @@ fabricated descriptor** in the standard path. A descriptor that cannot be
 read or parsed is an **initialization failure** — the driver refuses to
 register a guessed HID device.
 
-A hardcoded copy exists only for the cold-boot fallback path (when the
-device will not answer DESCREQ at all); it is never used when the wire
-descriptor is readable.
+A hardcoded copy exists only for the fallback path (when the device will not
+answer DESCREQ at all); it is never used when the wire descriptor is readable.
 
 ## PIO continuation invariant
 

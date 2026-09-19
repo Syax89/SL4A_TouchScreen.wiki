@@ -16,8 +16,8 @@ on the AMD Cezanne (Ryzen 4000/5000 Mobile) FCH.
 | CapImg raster | 3456 bytes, one byte per cell, row-major, row stride = 72 (no padding) |
 | Resting level | `0xB4` (180) in the raster |
 | Technology | Mutual-capacitance projective touch |
-| Report rate | ~100 Hz (raw mode) |
-| SPI clock | 12 MHz (initial), configurable |
+| Report rate | ~100 Hz (raw mode, field observation) |
+| SPI clock | 33.33 MHz (bus default), configurable |
 | SPI mode | 0 (CPOL=0, CPHA=0) |
 | Chip select | 0 |
 
@@ -34,6 +34,10 @@ MOSI (SDO)  ──────────────────────�
 MISO (SDI)  ─────────────────────── → MISO
 GPIO (IRQ)  ←───────────────────────  INT (data-ready)
 ```
+
+The controller's alternate chip-select register is programmed to index 1
+(physical **ALT_CS 1**) for this board (`spi-amd.c`); the ACPI `_CRS` declares
+bus chip-select 0.
 
 ### GPIO
 
@@ -53,8 +57,8 @@ Device (TPD0) {
 }
 ```
 
-The driver uses `_PS0` / `_PS3` for power transitions but NEVER calls `_RST`
-(M010), which physically destroys the device on this hardware.
+The driver uses `_PS0` / `_PS3` for power transitions but NEVER calls `_RST`,
+which physically destroys the device on this hardware.
 
 ## Device: MSHW0162 — Surface Laptop 3 (AMD)
 
@@ -108,20 +112,17 @@ PIO (Programmed I/O) and DMA modes. The Linux driver uses V2 PIO mode.
 
 ### Speed Configuration
 
-| Speed Index | Clock | Notes |
-|-------------|-------|-------|
-| 0 | 12 MHz | Default / safe speed |
-| 1 | 25 MHz | Requires SPI100 mode |
-| Higher | Up to 100 MHz | Requires evaluation |
+The bus default is **33.33 MHz**. The controller exposes a fixed tier table
+from **800 kHz** up to **100 MHz** (100, 66.66, 50, 33.33, 22.22, 16.66, 4,
+3.17 MHz and 800 kHz); the 50, 4 and 3.17 MHz tiers use the SPI100 (SPD7)
+path.
 
-The Windows driver uses speed index 0 (12 MHz nominal) for normal
-operation. The Linux driver follows this.
+The Linux driver uses the bus default for normal operation.
 
 ### TX_COUNT Quirk (PIO)
 
 For PIO reads, the AMD SPI V2 controller requires TX_COUNT=3
 (not 0) to correctly trigger the full-duplex read phase.
-This matches Windows `amdspi.sys` decompilation at function 0x4bac.
 Without this quirk, the first 3 bytes of received data are corrupted.
 
 TX_COUNT must always leave at least 4 bytes of FIFO space for the
@@ -132,7 +133,4 @@ Larger reads must be split into 64-byte chunks.
 
 - `docs/SPI_REGISTERS.md` — Complete register map and bit definitions
 - `docs/AMDI0060_CONTRACT.md` — SPI controller contract and quirks
-- `docs/decomp/SURFACE_TRACKER_DECOMP.md` — decompilation notes
-- `tools/ghidra/` — Ghidra scripts used for the analysis
 - `docs/acpi/dsdt.dsl` — DSDT with the device and controller declarations
-- AMD Cezanne FCH BIOS Specification (NDA)

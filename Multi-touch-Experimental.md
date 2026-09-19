@@ -1,12 +1,13 @@
-# Multi-touch (Experimental — `raw_mode=1`)
+# Multi-touch (Beta — `raw_mode=1`)
 
 The raw mode streams the sensor grid to the host, where the driver runs the
-blob-detection pipeline from [Touch Pipeline](Pipeline) to produce 2–4
-finger multitouch contacts.
+blob-detection pipeline from [Touch Pipeline](Pipeline) to produce multitouch
+contacts.
 
-> **Operational warning:** raw mode is **experimental**. It may fail to
-> activate after a cold boot and can leave the controller silent. Reboot is
-> the supported recovery; return to `raw_mode=0` after every experiment.
+> **Beta feature.** Raw mode is functional but younger than the standard path.
+> It can fail to activate on a cold boot and can leave the controller silent;
+> a reboot is the supported recovery. The standard profile (`raw_mode=0`) stays
+> the qualified one.
 
 ## Activation sequence
 
@@ -14,12 +15,14 @@ Raw mode performs a vendor feature exchange before the device starts
 streaming (details and exact frames: [Protocol](Protocol)):
 
 1. **Vendor init** — command register, content ID `0xC2`
-2. **GET_FEATURE** — register `0x0042`
+2. **GET_FEATURE** — report ID 6 (the configuration read)
 3. **SET_FEATURE** — report ID `0x05`, value `0x01`
 4. Device streams `content_id=0x0C` **CapImg frames** (~4302–4304 bytes)
 
-After SET_FEATURE the driver confirms the handshake on the first data frame
-(IRQ path or poll fallback), arming the handshake watchdog until then.
+After SET_FEATURE the driver confirms the handshake on the first raw data frame
+(IRQ path or the poll fallback), keeping the handshake watchdog armed until
+then. Reaching `DONE` also arms a 20 ms poller alongside the edge-triggered IRQ,
+so a lost IRQ edge during the SET_FEATURE write does not stall the stream.
 
 ## Per-device geometry
 
@@ -33,16 +36,19 @@ probe-selected count — frames carrying a different count are rejected:
 
 ## What the frames contain
 
-The payload is dual-frequency DFT antenna data, **not** a plain rectangular
-capacitance map. The driver estimates a baseline, candidate regions,
-centroids and orientation. It does not provide calibrated multitouch
-coordinates: gain adaptation, blob separation and per-device calibration are
-incomplete.
+The `0x0C` frame body is a per-cell byte raster: one byte per sensor cell,
+row-major, row stride equal to the grid width (72 or 78). Each byte is an index
+into the c590 signal lookup table, so the pipeline converts each cell to a
+fixed-point signal before it works on it. On top of that signal the driver
+estimates a per-cell baseline, candidate regions, centroids and orientation.
+It does not provide calibrated multitouch coordinates: gain adaptation, blob
+separation and per-device calibration are incomplete.
 
 ## Track lifecycle (reference model)
 
-The detector publishes **one peak per frame** (see [Touch Pipeline](Pipeline));
-the tracker turns that sequence of peaks into contacts:
+The reference model publishes **one peak per frame** (see
+[Touch Pipeline](Pipeline)); a tracker turns that sequence of peaks into
+contacts:
 
 | Step | Rule |
 |---|---|
@@ -62,13 +68,13 @@ listed in [Config Table](Config-Table).
 | Mechanism | Behavior |
 |---|---|
 | Handshake watchdog | If no data frame confirms the handshake within 2000 ms, re-discovery up to 3 times (`RAW_HANDSHAKE_MAX_RETRIES`) |
-| Stream watchdog | `stream_watchdog_ms` (default **0 = disabled**; Windows uses 2000) — after 3 silent intervals the raw pipeline re-initializes, up to `stream_watchdog_max_retries` |
-| Cold-boot retry | The discovery path retries with backoff; a cold-boot timer is carefully gated so it cannot tear down an already-working stream |
+| Stream watchdog | `stream_watchdog_ms` (default **2000**; 0 disables) — after 3 silent intervals the raw pipeline re-initializes, up to `stream_watchdog_max_retries` (3) |
+| Cold-boot retry | The discovery path retries with backoff; the retry is gated so it cannot tear down an already-working stream |
 
 ## Known limitations
 
-- **4+ fingers**: tracking degrades — no Mahalanobis contact classifier and
-  no per-cycle gain adaptation (both need device firmware access).
+- **4+ fingers**: tracking degrades — no contact classifier and no per-cycle
+  gain adaptation (both need device firmware access).
 - **Activation after cold boot**: not guaranteed; if the touchscreen is
   silent after reboot, run `sudo ./tools/sl4a-touch.sh status` and check
   dmesg, then re-activate or return to standard mode.
@@ -77,12 +83,9 @@ listed in [Config Table](Config-Table).
 
 ## Testing on real hardware
 
-Verified live: handshake on the first heatmap frame, 72×48 grid detected,
-baseline stabilized after exactly 30 frames, ~85 fps sustained with
-`frames_dropped=0` (SL4, controlled single-cycle test). Host regression
-coverage: `raw_pipeline_replay_test` replays synthetic 1–5-finger heatmap
-fixtures through the **real** pipeline code, and the capimg decoder test
-covers both the 3456- and 4056-cell frame shapes.
+Host regression coverage: `raw_pipeline_replay_test` replays synthetic
+1–5-finger heatmap fixtures through the **real** pipeline code, and the capimg
+decoder test covers both the 3456- and 4056-cell frame shapes.
 
 See [Pipeline](Pipeline) for the algorithm and [Config Table](Config-Table)
-for the Windows-derived constants.
+for the pipeline constants.
